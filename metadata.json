@@ -1,0 +1,5 @@
+{
+  "name": "thestrixcaythue",
+  "description": "Hệ thống tiếp nhận thông báo đơn hàng thời gian thực, quản lý tài khoản cày thuê và đồng bộ tiến độ Shop Thestrix qua Firebase.",
+  "requestFramePermissions": []
+}
