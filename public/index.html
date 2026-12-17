@@ -1757,6 +1757,23 @@
         </div>
 
         <div>
+          <div class="section-label">Trạng thái tiền &amp; duyệt hiển thị ở Web Chính</div>
+          <div class="kv-list" style="margin-bottom:12px;">
+            <div class="kv-row">
+              <span class="kv-key">Tiền thanh toán</span>
+              <span class="kv-val" style="color:${/đã nhận/i.test(ord.moneyStatus || '') ? 'var(--green)' : 'var(--amber)'};">${esc(ord.moneyStatus || (ord.status === 'pending' ? 'Chưa nhận' : 'Đã nhận'))}</span>
+              <div class="kv-actions">
+                <button type="button" class="copy-mini" onclick="toggleMoneyStatus('${esc(ord.id)}')">${/đã nhận/i.test(ord.moneyStatus || '') ? 'Đổi: Chưa nhận' : 'Đánh dấu: Đã nhận'}</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Trạng thái duyệt</span>
+              <span class="kv-val" style="color:${(/đã duyệt/i.test(ord.approvalStatus || '') || ord.status !== 'pending') ? 'var(--green)' : 'var(--amber)'};">${esc(ord.approvalStatus || (ord.status === 'pending' ? 'Chưa duyệt' : 'Đã duyệt'))}</span>
+              <div class="kv-actions">
+                <button type="button" class="copy-mini" onclick="toggleApprovalStatus('${esc(ord.id)}')">${(/đã duyệt/i.test(ord.approvalStatus || '') || ord.status !== 'pending') ? 'Đổi: Chưa duyệt' : 'Duyệt đơn ngay'}</button>
+              </div>
+            </div>
+          </div>
           <div class="section-label">Thao tác &amp; Đồng bộ lên Web Chính</div>
           <div class="action-grid">
             <button type="button" class="btn btn-sm btn-primary" onclick="updateOrderStatus('${esc(ord.id)}', 'processing')">Nhận đơn · Đang cày</button>
@@ -1818,17 +1835,99 @@
       window.copyText(block, `toàn bộ đơn ${ord.orderCode}`);
     };
 
+    async function syncPublicOrderStatus(ord, overrides = {}) {
+      if (!ord || !ord.id) return;
+      const now = Date.now();
+      const targetId = ord.id;
+      const existingPub = studioOrders.find(x => x && x.id === targetId);
+      const nextPayload = {
+        id: targetId,
+        orderCode: ord.orderCode,
+        service: ord.service || 'Dịch vụ Cày thuê',
+        price: ord.price || formatVnd(ord.priceNum),
+        customer: existingPub?.customer || maskCustomerName(ord.username),
+        paymentMethodLabel: existingPub?.paymentMethodLabel || ord.paymentLabel || (ord.paymentMethod === 'card' ? `Nạp Thẻ Cào (${ord.cardType || ''} · ${ord.cardAmount || ''})` : 'Chuyển khoản Vietcombank'),
+        moneyStatus: overrides.moneyStatus ?? ord.moneyStatus ?? existingPub?.moneyStatus ?? (ord.status === 'pending' ? 'Chưa nhận' : 'Đã nhận'),
+        approvalStatus: overrides.approvalStatus ?? ord.approvalStatus ?? existingPub?.approvalStatus ?? (ord.status === 'pending' ? 'Chưa duyệt' : 'Đã duyệt'),
+        status: overrides.status ?? existingPub?.status ?? ((ord.status === 'pending') ? 'Chưa duyệt' : (ord.status === 'done' ? 'Hoàn Tất' : 'Đang Cày')),
+        timeText: overrides.timeText || existingPub?.timeText || formatTime(ord.createdAt),
+        brand: 'Shop Thestrix',
+        discordName: overrides.discordName || existingPub?.discordName || 'thetrix_support',
+        doneImages: overrides.doneImages ?? existingPub?.doneImages ?? [],
+        progressImages: overrides.progressImages ?? existingPub?.progressImages ?? [],
+        createdAt: existingPub?.createdAt || ord.createdAt || now,
+        updatedAt: now
+      };
+      try {
+        await update(ref(rtdb, `${STUDIO_PATH}/orders/${targetId}`), nextPayload);
+      } catch {}
+    }
+
+    window.toggleMoneyStatus = async function (id) {
+      const ord = ordersMap[id];
+      if (!ord) return;
+      const currPaid = /đã nhận/i.test(ord.moneyStatus || '');
+      const nextMoney = currPaid ? 'Chưa nhận' : 'Đã nhận';
+      try {
+        await update(ref(rtdb, `${ORDERS_PATH}/${id}`), { moneyStatus: nextMoney, isNew: false, updatedAt: Date.now() });
+        await syncPublicOrderStatus(ord, { moneyStatus: nextMoney });
+        toast(`Tiền đơn ${ord.orderCode}: ${nextMoney}`);
+      } catch (err) {
+        toast(`Lỗi cập nhật tiền: ${err?.message || 'Thử lại'}`);
+      }
+    };
+
+    window.toggleApprovalStatus = async function (id) {
+      const ord = ordersMap[id];
+      if (!ord) return;
+      const currOk = /đã duyệt/i.test(ord.approvalStatus || '') || ord.status !== 'pending';
+      const nextApproval = currOk ? 'Chưa duyệt' : 'Đã duyệt';
+      const nextState = currOk ? 'pending' : (ord.status === 'pending' ? 'processing' : ord.status);
+      const nextPubStatus = currOk ? 'Chưa duyệt' : (nextState === 'done' ? 'Hoàn Tất' : 'Đang Cày');
+      try {
+        await update(ref(rtdb, `${ORDERS_PATH}/${id}`), {
+          approvalStatus: nextApproval,
+          moneyStatus: currOk ? (ord.moneyStatus || 'Chưa nhận') : 'Đã nhận',
+          status: nextState,
+          statusLabel: nextPubStatus,
+          isNew: false,
+          updatedAt: Date.now()
+        });
+        await syncPublicOrderStatus(ord, {
+          approvalStatus: nextApproval,
+          moneyStatus: currOk ? (ord.moneyStatus || 'Chưa nhận') : 'Đã nhận',
+          status: nextPubStatus
+        });
+        toast(`Đơn ${ord.orderCode}: ${nextApproval}`);
+      } catch (err) {
+        toast(`Lỗi duyệt đơn: ${err?.message || 'Thử lại'}`);
+      }
+    };
+
     window.updateOrderStatus = async function (id, nextStatus) {
+      const ord = ordersMap[id];
       const status = normalizeStatus(nextStatus);
       const label = (STATUS_META[status] || STATUS_META.pending).label;
+      const nextApproval = status === 'pending' ? 'Chưa duyệt' : 'Đã duyệt';
+      const nextMoney = status === 'pending' ? (ord?.moneyStatus || 'Chưa nhận') : 'Đã nhận';
+      const nextPubStatus = status === 'pending' ? 'Chưa duyệt' : (status === 'done' ? 'Hoàn Tất' : (status === 'cancelled' ? 'Đã Hủy' : 'Đang Cày'));
       try {
         await update(ref(rtdb, `${ORDERS_PATH}/${id}`), {
           status,
           statusLabel: label,
+          approvalStatus: nextApproval,
+          moneyStatus: nextMoney,
           isNew: false,
           updatedAt: Date.now()
         });
-        toast(`Đã cập nhật ${ordersMap[id]?.orderCode || "đơn"} -> ${label}`);
+        if (ord) {
+          await syncPublicOrderStatus(ord, {
+            status: nextPubStatus,
+            approvalStatus: nextApproval,
+            moneyStatus: nextMoney
+          });
+        }
+        toast(`Đã cập nhật ${ord?.orderCode || "đơn"} -> ${label}`);
       } catch (err) {
         toast(`Lỗi cập nhật trạng thái: ${err?.message || "Thử lại"}`);
       }
@@ -2065,21 +2164,27 @@
       if (btn) btn.disabled = true;
 
       try {
-        const pubId = `ord_${code.replace(/[^A-Z0-9_-]/g, "")}_${Date.now()}`;
+        const pubId = sourceId || `ord_${code.replace(/[^A-Z0-9_-]/g, "")}_${Date.now()}`;
         const now = Date.now();
-        await set(ref(rtdb, `${STUDIO_PATH}/orders/${pubId}`), {
+        const existingPub = studioOrders.find(x => x && x.id === pubId);
+        const sourceOrd = sourceId ? ordersMap[sourceId] : null;
+        await update(ref(rtdb, `${STUDIO_PATH}/orders/${pubId}`), {
           id: pubId,
           orderCode: code,
           service,
           price,
           customer,
+          paymentMethodLabel: existingPub?.paymentMethodLabel || sourceOrd?.paymentLabel || 'Chuyển khoản / Thẻ cào',
+          moneyStatus: 'Đã nhận',
+          approvalStatus: 'Đã duyệt',
           status,
           timeText,
           brand: "Shop Thestrix",
           discordName,
           doneImages: completeImagesDraft.slice(),
+          progressImages: existingPub?.progressImages || [],
           updatedAt: now,
-          createdAt: now
+          createdAt: existingPub?.createdAt || now
         });
 
         if (sourceId && ordersMap[sourceId]) {
@@ -2087,6 +2192,8 @@
           await update(ref(rtdb, `${ORDERS_PATH}/${sourceId}`), {
             status: nextOrderState,
             statusLabel: status,
+            moneyStatus: 'Đã nhận',
+            approvalStatus: 'Đã duyệt',
             isNew: false,
             updatedAt: now
           });
@@ -2142,12 +2249,24 @@
           updatedAt: now
         });
 
-        if (sourceId && ordersMap[sourceId] && ordersMap[sourceId].status === "pending") {
+        if (sourceId && ordersMap[sourceId]) {
+          const ord = ordersMap[sourceId];
+          const nextState = ord.status === "pending" ? "processing" : ord.status;
           await update(ref(rtdb, `${ORDERS_PATH}/${sourceId}`), {
-            status: "processing",
-            statusLabel: "Đang cày",
+            status: nextState,
+            statusLabel: nextState === "done" ? "Hoàn tất" : "Đang cày",
+            approvalStatus: "Đã duyệt",
+            moneyStatus: "Đã nhận",
             isNew: false,
             updatedAt: now
+          });
+          const existingPub = studioOrders.find(x => x && x.id === sourceId);
+          const mergedImgs = Array.from(new Set([...(existingPub?.progressImages || []), ...progressImagesDraft]));
+          await syncPublicOrderStatus(ord, {
+            status: nextState === "done" ? "Hoàn Tất" : "Đang Cày",
+            approvalStatus: "Đã duyệt",
+            moneyStatus: "Đã nhận",
+            progressImages: mergedImgs
           });
         }
 
