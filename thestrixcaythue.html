@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>thestrixcaythue — Tiếp nhận & Quản lý Đơn Cày Thuê</title>
+  <meta name="description" content="Hệ thống tiếp nhận thông báo đơn hàng thời gian thực, quản lý tài khoản cày thuê và đồng bộ tiến độ Shop Thestrix qua Firebase." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --crimson: #dc2626;
+      --crimson-soft: #fef2f2;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Public Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s cubic-bezier(0.16, 1, 0.3, 1), transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Top Bar — Strict 3-zone contract */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .brand-mark {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topnav::-webkit-scrollbar { display: none; }
+
+    .topnav-link {
+      background: transparent;
+      border: none;
+      padding: 18px 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      text-decoration: none;
+    }
+
+    .topnav-link:hover { color: var(--ink); }
+    .topnav-link.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+
+    .topbar-cta {
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .topbar-cta:hover {
+      background: #1e293b;
+      border-color: #1e293b;
+    }
+
+    /* Main Container */
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Incoming Realtime Alert Strip */
+    .live-alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-lg);
+    }
+    .live-alert-banner.visible { display: flex; }
+
+    .live-alert-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .live-alert-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .live-alert-sub {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .live-alert-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Page Subheader + Utility Controls */
+    .workspace-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .workspace-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .workspace-meta {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .workspace-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 7px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn:hover { background: var(--surface-subtle); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-dark {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+    .btn-dark:hover {
+      background: #1e293b;
+      border-color: #1e293b;
+    }
+
+    .btn-green {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+    .btn-green:hover {
+      background: #15803d;
+      border-color: #15803d;
+    }
+
+    .btn-danger {
+      background: var(--surface);
+      border-color: #fecaca;
+      color: var(--crimson);
+    }
+    .btn-danger:hover { background: var(--crimson-soft); }
+
+    /* KPI Strip — single hairline container divided cleanly */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .kpi-cell {
+      padding: 16px 20px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-cell:last-child { border-right: none; }
+
+    .kpi-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-value.is-amber { color: var(--amber); }
+    .kpi-value.is-blue { color: var(--accent); }
+    .kpi-value.is-green { color: var(--green); }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+    }
+
+    .segmented {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      background: var(--surface-subtle);
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .seg-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .filter-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 260px;
+      flex-wrap: wrap;
+    }
+
+    .input, .select, .textarea {
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .textarea {
+      height: auto;
+      padding: 10px 12px;
+      width: 100%;
+      resize: vertical;
+    }
+    .search-input {
+      min-width: 220px;
+      flex: 1;
+      max-width: 340px;
+    }
+
+    /* Master-Detail Split Layout */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.15fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Order Feed List */
+    .order-list {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 290px);
+      min-height: 420px;
+      overflow-y: auto;
+    }
+
+    .order-row {
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .order-row:last-child { border-bottom: none; }
+    .order-row:hover { background: var(--canvas); }
+    .order-row.selected { background: var(--accent-soft); }
+
+    .order-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .order-code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .order-unread-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-left: 6px;
+    }
+
+    .order-price {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .order-service {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .order-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      flex-wrap: wrap;
+    }
+
+    .status-text {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-text.pending { color: var(--amber); }
+    .status-text.processing { color: var(--accent); }
+    .status-text.done { color: var(--green); }
+    .status-text.cancelled { color: var(--crimson); }
+
+    /* Inspector Panel */
+    .inspector {
+      position: sticky;
+      top: 76px;
+    }
+
+    .inspector-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .inspector-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .inspector-code {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .inspector-sub {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .section-label {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+
+    .kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .kv-key {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      width: 135px;
+    }
+
+    .kv-val {
+      flex: 1;
+      min-width: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .kv-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .copy-mini {
+      min-height: 28px;
+      padding: 3px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .copy-mini:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .action-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Empty & Skeleton States */
+    .empty-box {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .skeleton-line {
+      height: 14px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      animation: skelPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes skelPulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    /* Published / Main Web Sync View */
+    .sync-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .sync-item {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sync-item:last-child { border-bottom: none; }
+
+    .thumb-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .thumb-box {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      border: none;
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--canvas);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .field-group .input, .field-group .select {
+      width: 100%;
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 10px 14px;
+      background: var(--ink);
+      color: #ffffff;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+      max-width: 340px;
+    }
+
+    /* Lock overlay when local PIN is enabled */
+    .pin-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(248, 250, 252, 0.96);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pin-gate.open { display: flex; }
+
+    .pin-box {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi-cell { border-bottom: 1px solid var(--border); }
+      .split-grid { grid-template-columns: 1fr; }
+      .inspector { position: static; }
+      .sync-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 0 16px; gap: 16px; }
+      .shell { padding: 16px 16px 40px; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-row { grid-template-columns: 1fr; }
+      .kv-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+      .kv-key { width: auto; }
+      .btn, .seg-btn { min-height: 40px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation (3-zone contract) -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#orders" class="brand-mark" onclick="switchTab('orders'); return false;">thestrixcaythue</a>
+
+      <nav class="topnav" aria-label="Điều hướng chính">
+        <button type="button" class="topnav-link active" data-nav="orders" onclick="switchTab('orders')">Đơn tiếp nhận</button>
+        <button type="button" class="topnav-link" data-nav="published" onclick="switchTab('published')">Đã đăng Web Chính</button>
+        <button type="button" class="topnav-link" data-nav="export" onclick="exportOrdersCsv()">Xuất CSV</button>
+        <button type="button" class="topnav-link" data-nav="security" onclick="openPinModal()">Khóa PIN</button>
+      </nav>
+
+      <button type="button" class="topbar-cta" onclick="openCreateOrderModal()">+ Thêm đơn</button>
+    </div>
+  </header>
+
+  <main class="shell">
+
+    <!-- Realtime Incoming Order Alert -->
+    <div id="liveAlertBanner" class="live-alert-banner" role="status" aria-live="polite">
+      <div class="live-alert-text">
+        <div id="liveAlertTitle" class="live-alert-title">Đơn hàng mới vừa được gửi từ Shop Thestrix</div>
+        <div id="liveAlertSub" class="live-alert-sub"></div>
+      </div>
+      <div class="live-alert-actions">
+        <button type="button" class="btn btn-sm btn-primary" onclick="focusNewestAlertOrder()">Xem đơn ngay</button>
+        <button type="button" class="btn btn-sm" onclick="dismissAlertBanner()">Ẩn</button>
+      </div>
+    </div>
+
+    <!-- Workspace Title + Realtime Utility Tools -->
+    <section class="workspace-head">
+      <div>
+        <h1 class="workspace-title">Quản lý đơn hàng Cày thuê</h1>
+        <div class="workspace-meta">
+          <span id="connStatusText">Đang kết nối Firebase...</span>
+          <span aria-hidden="true">·</span>
+          <span id="unreadSummaryText" class="tabular">0 đơn mới chưa xem</span>
+          <span aria-hidden="true">·</span>
+          <span id="lastSyncText" class="tabular">Chưa đồng bộ</span>
+        </div>
+      </div>
+
+      <div class="workspace-tools">
+        <button type="button" class="btn btn-sm" id="soundToggleBtn" onclick="toggleSound()">Âm báo: Bật</button>
+        <button type="button" class="btn btn-sm" onclick="playChime(true)">Thử chuông</button>
+        <button type="button" class="btn btn-sm" id="desktopNotifBtn" onclick="toggleDesktopNotif()">Thông báo máy tính: Tắt</button>
+        <button type="button" class="btn btn-sm" onclick="markAllRead()">Đánh dấu đã xem hết</button>
+        <button type="button" class="btn btn-sm" onclick="manualRefresh()">Làm mới</button>
+      </div>
+    </section>
+
+    <!-- Primary Tab: Incoming Orders -->
+    <section id="tabOrders" style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <span class="kpi-label">Tổng đơn đã nhận</span>
+          <span id="kpiTotal" class="kpi-value">0</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Chờ duyệt</span>
+          <span id="kpiPending" class="kpi-value is-amber">0</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Đang cày</span>
+          <span id="kpiProcessing" class="kpi-value is-blue">0</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Hoàn tất</span>
+          <span id="kpiDone" class="kpi-value is-green">0</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Tổng doanh thu hợp lệ</span>
+          <span id="kpiRevenue" class="kpi-value">0đ</span>
+        </div>
+      </div>
+
+      <!-- Toolbar & Search -->
+      <div class="toolbar">
+        <div class="segmented" role="tablist" aria-label="Lọc trạng thái đơn">
+          <button type="button" class="seg-btn active" data-filter="all" onclick="setStatusFilter('all')">Tất cả</button>
+          <button type="button" class="seg-btn" data-filter="pending" onclick="setStatusFilter('pending')">Chờ duyệt</button>
+          <button type="button" class="seg-btn" data-filter="processing" onclick="setStatusFilter('processing')">Đang cày</button>
+          <button type="button" class="seg-btn" data-filter="done" onclick="setStatusFilter('done')">Hoàn tất</button>
+          <button type="button" class="seg-btn" data-filter="cancelled" onclick="setStatusFilter('cancelled')">Đã hủy</button>
+        </div>
+
+        <div class="filter-inputs">
+          <select id="payFilterSelect" class="select" onchange="renderOrders()" aria-label="Lọc phương thức thanh toán">
+            <option value="all">Tất cả thanh toán</option>
+            <option value="bank">Chuyển khoản VCB</option>
+            <option value="card">Thẻ cào</option>
+          </select>
+          <select id="sortOrderSelect" class="select" onchange="renderOrders()" aria-label="Sắp xếp đơn hàng">
+            <option value="newest">Mới nhất trước</option>
+            <option value="oldest">Cũ nhất trước</option>
+            <option value="price_desc">Giá cao đến thấp</option>
+          </select>
+          <input id="searchInput" type="search" class="input search-input" placeholder="Tìm mã TS-, tài khoản Roblox, liên hệ, seri..." oninput="renderOrders()" aria-label="Tìm kiếm đơn hàng" />
+        </div>
+      </div>
+
+      <!-- Split Grid: Left List + Right Detail Inspector -->
+      <div class="split-grid">
+        <!-- Left List -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Danh sách đơn (<span id="filteredCount" class="tabular">0</span>)</h2>
+            <button type="button" class="btn btn-sm" onclick="exportOrdersJson()">Xuất JSON</button>
+          </div>
+          <div id="orderListContainer" class="order-list">
+            <div style="padding:18px;display:flex;flex-direction:column;gap:12px;">
+              <div class="skeleton-line" style="width:42%;"></div>
+              <div class="skeleton-line" style="width:85%;"></div>
+              <div class="skeleton-line" style="width:65%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Detail Inspector -->
+        <div class="panel inspector">
+          <div class="panel-head">
+            <h2 class="panel-title">Chi tiết &amp; Xử lý đơn hàng</h2>
+            <span id="inspectorPositionLabel" class="tabular" style="font-size:12.5px;color:var(--ink-muted);">Chưa chọn đơn</span>
+          </div>
+          <div id="orderInspector" class="inspector-body">
+            <div class="empty-box">
+              <div class="empty-title">Chọn một đơn hàng ở danh sách bên trái</div>
+              <div>Mọi thông tin đăng nhập Roblox, mã thanh toán, nút copy nhanh và đồng bộ lên Web Chính sẽ hiển thị tại đây.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Secondary Tab: Published to Main Web (thestrix_studio_data) -->
+    <section id="tabPublished" style="display:none;flex-direction:column;gap:16px;">
+      <div class="sync-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Trạng thái đơn trên Web Chính (<span id="pubOrdersCount" class="tabular">0</span>)</h2>
+            <button type="button" class="btn btn-sm btn-primary" onclick="openCompletePublishModal(null)">+ Đăng đơn hoàn tất</button>
+          </div>
+          <div id="pubOrdersList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Ảnh đang cày trên Web Chính (<span id="pubProgressCount" class="tabular">0</span>)</h2>
+            <button type="button" class="btn btn-sm btn-primary" onclick="openProgressPublishModal(null)">+ Đăng ảnh đang cày</button>
+          </div>
+          <div id="pubProgressList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Publish Completed / Status Order to Main Web -->
+  <div id="modalCompletePublish" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalCompleteTitle">
+    <form class="modal-card" onsubmit="submitPublishOrderStatus(event)">
+      <div class="modal-head">
+        <h3 id="modalCompleteTitle" class="modal-title">Đăng trạng thái đơn lên Web Chính</h3>
+        <button type="button" class="btn btn-sm" onclick="closeModal('modalCompletePublish')">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pubOrdSourceOrderId" />
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="pubOrdCode">Mã đơn (TS-...)</label>
+            <input id="pubOrdCode" class="input mono" required placeholder="TS-123456" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pubOrdStatus">Trạng thái hiển thị</label>
+            <select id="pubOrdStatus" class="select">
+              <option value="Hoàn Tất">Hoàn Tất</option>
+              <option value="Đang Cày">Đang Cày</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="pubOrdService">Tên dịch vụ</label>
+            <input id="pubOrdService" class="input" required placeholder="Ví dụ: Lấy Tushita + Yama" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pubOrdPrice">Giá tiền</label>
+            <input id="pubOrdPrice" class="input tabular" placeholder="Ví dụ: 50.000đ" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="pubOrdCustomer">Tên khách hàng (ẩn bớt nếu muốn)</label>
+            <input id="pubOrdCustomer" class="input" required placeholder="Ví dụ: MinhKhang***" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pubOrdSupport">Support Discord</label>
+            <input id="pubOrdSupport" class="input" value="thetrix_support" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pubOrdTime">Thời gian hoàn tất</label>
+          <input id="pubOrdTime" class="input tabular" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Ảnh hoàn thành (tải ảnh từ máy hoặc dán link ảnh)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              Chọn ảnh từ máy
+              <input type="file" accept="image/*" multiple style="display:none;" onchange="handleImageFilesUpload(event, 'complete')" />
+            </label>
+            <input id="pubOrdUrlInput" class="input" style="flex:1;min-width:180px;" placeholder="Dán link URL ảnh (https://...)" />
+            <button type="button" class="btn btn-sm" onclick="addImageUrl('complete')">Thêm link</button>
+          </div>
+          <div id="pubOrdThumbs" class="thumb-strip" style="margin-top:6px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('modalCompletePublish')">Hủy</button>
+        <button type="submit" id="pubOrdSubmitBtn" class="btn btn-green">Đăng lên Web Chính &amp; Hoàn tất đơn</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Publish Progress Photos to Main Web -->
+  <div id="modalProgressPublish" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalProgressTitle">
+    <form class="modal-card" onsubmit="submitPublishProgress(event)">
+      <div class="modal-head">
+        <h3 id="modalProgressTitle" class="modal-title">Gửi ảnh đang cày lên Web Chính</h3>
+        <button type="button" class="btn btn-sm" onclick="closeModal('modalProgressPublish')">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pubPrgSourceOrderId" />
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="pubPrgCode">Mã đơn (nếu có)</label>
+            <input id="pubPrgCode" class="input mono" placeholder="TS-123456" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pubPrgCustomer">Khách hàng</label>
+            <input id="pubPrgCustomer" class="input" placeholder="Tên khách hoặc nick" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pubPrgService">Dịch vụ đang cày</label>
+          <input id="pubPrgService" class="input" required placeholder="Ví dụ: Cày Level 1 - 2800" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pubPrgNote">Ghi chú tiến độ</label>
+          <textarea id="pubPrgNote" class="textarea" rows="2" placeholder="Ví dụ: Đang farm lên Level 1800, dự kiến xong trong 2 tiếng"></textarea>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Ảnh chụp màn hình đang cày (bắt buộc ít nhất 1 ảnh)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              Chọn ảnh từ máy
+              <input type="file" accept="image/*" multiple style="display:none;" onchange="handleImageFilesUpload(event, 'progress')" />
+            </label>
+            <input id="pubPrgUrlInput" class="input" style="flex:1;min-width:180px;" placeholder="Dán link URL ảnh (https://...)" />
+            <button type="button" class="btn btn-sm" onclick="addImageUrl('progress')">Thêm link</button>
+          </div>
+          <div id="pubPrgThumbs" class="thumb-strip" style="margin-top:6px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('modalProgressPublish')">Hủy</button>
+        <button type="submit" id="pubPrgSubmitBtn" class="btn btn-primary">Gửi lên mục Ảnh đang cày</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Create Manual / Sample Order -->
+  <div id="modalCreateOrder" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalCreateTitle">
+    <form class="modal-card" onsubmit="submitManualOrder(event)">
+      <div class="modal-head">
+        <h3 id="modalCreateTitle" class="modal-title">Thêm đơn mới hoặc Tạo đơn thử</h3>
+        <button type="button" class="btn btn-sm" onclick="closeModal('modalCreateOrder')">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--ink-secondary);">Dùng để tạo đơn thủ công từ khách nhắn riêng hoặc thử chuông thông báo trực tiếp qua Firebase.</span>
+          <button type="button" class="btn btn-sm" onclick="fillSampleOrder()">Điền mẫu thử nhanh</button>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="newOrdService">Tên dịch vụ</label>
+            <input id="newOrdService" class="input" required placeholder="Blox Fruits · Up Tộc V4 Full Gear" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="newOrdPrice">Giá tiền</label>
+            <input id="newOrdPrice" class="input tabular" required placeholder="80.000đ" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="newOrdUser">Tài khoản Roblox</label>
+            <input id="newOrdUser" class="input" required placeholder="Tên tài khoản" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="newOrdPass">Mật khẩu</label>
+            <input id="newOrdPass" class="input" required placeholder="Mật khẩu tài khoản" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="newOrdTwoFa">Mã xác minh / 2FA</label>
+            <input id="newOrdTwoFa" class="input" placeholder="Không bắt buộc" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="newOrdContact">Thông tin liên hệ</label>
+            <input id="newOrdContact" class="input" required placeholder="Zalo / Discord / SĐT" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="newOrdMethod">Thanh toán</label>
+            <select id="newOrdMethod" class="select">
+              <option value="bank">Chuyển khoản Vietcombank</option>
+              <option value="card">Thẻ cào Viettel</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="newOrdNote">Ghi chú</label>
+            <input id="newOrdNote" class="input" placeholder="Ghi chú đơn hàng" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="closeModal('modalCreateOrder')">Hủy</button>
+        <button type="submit" id="newOrdSubmitBtn" class="btn btn-dark">Gửi đơn lên Firebase</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Local Screen PIN Lock -->
+  <div id="modalPin" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalPinTitle">
+    <form class="modal-card" style="max-width:400px;" onsubmit="savePinSettings(event)">
+      <div class="modal-head">
+        <h3 id="modalPinTitle" class="modal-title">Bảo vệ màn hình bằng mã PIN</h3>
+        <button type="button" class="btn btn-sm" onclick="closeModal('modalPin')">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:13px;color:var(--ink-secondary);">
+          Đặt mã PIN cục bộ trên trình duyệt này để khóa màn hình danh sách tài khoản Roblox khi bạn rời máy.
+        </p>
+        <div class="field-group">
+          <label class="field-label" for="pinNewInput">Mã PIN mới (4–8 số, để trống nếu muốn tắt PIN)</label>
+          <input id="pinNewInput" type="password" inputmode="numeric" maxlength="8" class="input mono" placeholder="Ví dụ: 2580" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="lockScreenNow()">Khóa ngay</button>
+        <button type="submit" class="btn btn-primary">Lưu cài đặt PIN</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Screen Lock Gate -->
+  <div id="pinGate" class="pin-gate">
+    <form class="pin-box" onsubmit="unlockPinGate(event)">
+      <div class="modal-title">thestrixcaythue đang khóa</div>
+      <div style="font-size:13px;color:var(--ink-secondary);">Nhập mã PIN quản trị đã lưu trên trình duyệt này để xem đơn hàng và mật khẩu khách.</div>
+      <input id="pinUnlockInput" type="password" inputmode="numeric" class="input mono" placeholder="Nhập mã PIN..." required />
+      <div id="pinUnlockErr" style="font-size:12.5px;color:var(--crimson);display:none;">Mã PIN chưa đúng.</div>
+      <button type="submit" class="btn btn-dark" style="width:100%;">Mở khóa</button>
+    </form>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const RTDB_URL = "https://thestrix-34484-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const ORDERS_PATH = "thestrix_caythue_orders";
+    const STUDIO_PATH = "thestrix_studio_data";
+    const SOUND_PREF_KEY = "THESTRIX_CAYTHUE_SOUND";
+    const DESKTOP_NOTIF_KEY = "THESTRIX_CAYTHUE_DESKTOP_NOTIF";
+    const PIN_HASH_KEY = "THESTRIX_CAYTHUE_PIN_HASH";
+
+    const STATUS_META = {
+      pending: { label: "Chờ duyệt", cls: "pending" },
+      processing: { label: "Đang cày", cls: "processing" },
+      done: { label: "Hoàn tất", cls: "done" },
+      cancelled: { label: "Đã hủy", cls: "cancelled" }
+    };
+
+    const app = initializeApp({ databaseURL: RTDB_URL });
+    const rtdb = getDatabase(app);
+
+    let ordersMap = {};
+    let ordersList = [];
+    let studioOrders = [];
+    let studioProgress = [];
+
+    let hasInitialSnapshot = false;
+    let knownOrderIds = new Set();
+    let newestAlertOrderId = null;
+
+    let selectedOrderId = null;
+    let currentFilter = "all";
+    let currentTab = "orders";
+    let revealedPasswords = new Set();
+
+    let soundEnabled = localStorage.getItem(SOUND_PREF_KEY) !== "0";
+    let desktopNotifEnabled = localStorage.getItem(DESKTOP_NOTIF_KEY) === "1" && ("Notification" in window) && Notification.permission === "granted";
+
+    let completeImagesDraft = [];
+    let progressImagesDraft = [];
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function parsePriceNum(val) {
+      if (typeof val === "number" && Number.isFinite(val)) return val;
+      const digits = String(val ?? "").replace(/[^\d]/g, "");
+      return digits ? Number(digits) : 0;
+    }
+
+    function formatVnd(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString("vi-VN") + "đ";
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "Vừa xong";
+      try {
+        return new Date(Number(ts)).toLocaleString("vi-VN", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      } catch {
+        return "Không rõ";
+      }
+    }
+
+    function normalizeStatus(raw) {
+      const s = String(raw || "pending").toLowerCase();
+      if (s === "processing" || s === "working" || /đang/i.test(s)) return "processing";
+      if (s === "done" || s === "completed" || /hoàn tất|xong/i.test(s)) return "done";
+      if (s === "cancelled" || s === "canceled" || /hủy/i.test(s)) return "cancelled";
+      return "pending";
+    }
+
+    function toast(msg) {
+      const stack = document.getElementById("toastStack");
+      if (!stack) return;
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str)));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function maskCustomerName(name) {
+      const s = String(name || "").trim();
+      if (s.length <= 3) return s || "Khách hàng";
+      return s.slice(0, Math.min(5, s.length - 2)) + "***";
+    }
+
+    /* Web Audio Two-Tone Notification Chime */
+    window.playChime = function (force = false) {
+      if (!soundEnabled && !force) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [880, 1174.66];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.13 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.13 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.36);
+        });
+        setTimeout(() => { try { ctx.close(); } catch {} }, 1000);
+        if (force) toast("Đã phát thử chuông báo đơn mới");
+      } catch {}
+    };
+
+    function updateSoundDesktopButtons() {
+      const sb = document.getElementById("soundToggleBtn");
+      if (sb) sb.textContent = `Âm báo: ${soundEnabled ? "Bật" : "Tắt"}`;
+      const db = document.getElementById("desktopNotifBtn");
+      if (db) db.textContent = `Thông báo máy tính: ${desktopNotifEnabled ? "Bật" : "Tắt"}`;
+    }
+
+    window.toggleSound = function () {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_PREF_KEY, soundEnabled ? "1" : "0");
+      updateSoundDesktopButtons();
+      if (soundEnabled) window.playChime(true);
+      else toast("Đã tắt âm báo đơn mới");
+    };
+
+    window.toggleDesktopNotif = async function () {
+      if (!("Notification" in window)) {
+        return toast("Trình duyệt không hỗ trợ thông báo máy tính");
+      }
+      if (!desktopNotifEnabled) {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          desktopNotifEnabled = true;
+          localStorage.setItem(DESKTOP_NOTIF_KEY, "1");
+          toast("Đã bật thông báo máy tính khi có đơn mới");
+          try {
+            new Notification("thestrixcaythue", { body: "Đã kích hoạt thông báo đơn hàng mới." });
+          } catch {}
+        } else {
+          desktopNotifEnabled = false;
+          localStorage.setItem(DESKTOP_NOTIF_KEY, "0");
+          toast("Bạn chưa cấp quyền thông báo cho trình duyệt");
+        }
+      } else {
+        desktopNotifEnabled = false;
+        localStorage.setItem(DESKTOP_NOTIF_KEY, "0");
+        toast("Đã tắt thông báo máy tính");
+      }
+      updateSoundDesktopButtons();
+    };
+
+    function fireIncomingNotification(order) {
+      newestAlertOrderId = order.id;
+      const banner = document.getElementById("liveAlertBanner");
+      const titleEl = document.getElementById("liveAlertTitle");
+      const subEl = document.getElementById("liveAlertSub");
+      if (banner && titleEl && subEl) {
+        titleEl.textContent = `Đơn mới vừa tới: ${order.orderCode} — ${order.price || formatVnd(order.priceNum)}`;
+        subEl.textContent = `${order.service} · Tài khoản: ${order.username} · ${order.paymentLabel || (order.paymentMethod === "card" ? "Thẻ cào" : "Chuyển khoản VCB")}`;
+        banner.classList.add("visible");
+      }
+
+      window.playChime(false);
+
+      if (desktopNotifEnabled && ("Notification" in window) && Notification.permission === "granted") {
+        try {
+          const n = new Notification(`Đơn mới ${order.orderCode} (${order.price || formatVnd(order.priceNum)})`, {
+            body: `${order.service} — TK: ${order.username}`
+          });
+          n.onclick = () => {
+            window.focus();
+            window.selectOrder(order.id);
+          };
+        } catch {}
+      }
+    }
+
+    window.focusNewestAlertOrder = function () {
+      if (!newestAlertOrderId) return;
+      window.switchTab("orders");
+      currentFilter = "all";
+      document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "all"));
+      window.selectOrder(newestAlertOrderId);
+      window.dismissAlertBanner();
+    };
+
+    window.dismissAlertBanner = function () {
+      document.getElementById("liveAlertBanner")?.classList.remove("visible");
+    };
+
+    function ingestOrdersSnapshot(rawObj) {
+      const obj = rawObj && typeof rawObj === "object" ? rawObj : {};
+      const nextMap = {};
+      const list = [];
+
+      Object.entries(obj).forEach(([key, val]) => {
+        if (!val || typeof val !== "object") return;
+        const id = val.id || key;
+        const status = normalizeStatus(val.status);
+        const priceNum = Number(val.priceNum) || parsePriceNum(val.price);
+        const norm = {
+          ...val,
+          id,
+          orderCode: String(val.orderCode || key).toUpperCase(),
+          status,
+          priceNum,
+          price: val.price || (priceNum ? formatVnd(priceNum) : "0đ"),
+          createdAt: Number(val.createdAt) || Number(val.updatedAt) || Date.now(),
+          updatedAt: Number(val.updatedAt) || Number(val.createdAt) || Date.now()
+        };
+        nextMap[id] = norm;
+        list.push(norm);
+      });
+
+      if (hasInitialSnapshot) {
+        const brandNewOrders = list
+          .filter(o => !knownOrderIds.has(o.id))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (brandNewOrders.length > 0) {
+          fireIncomingNotification(brandNewOrders[0]);
+        }
+      }
+
+      hasInitialSnapshot = true;
+      knownOrderIds = new Set(list.map(o => o.id));
+      ordersMap = nextMap;
+      ordersList = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      if (!selectedOrderId && ordersList.length) {
+        selectedOrderId = ordersList[0].id;
+      } else if (selectedOrderId && !ordersMap[selectedOrderId]) {
+        selectedOrderId = ordersList.length ? ordersList[0].id : null;
+      }
+
+      const connEl = document.getElementById("connStatusText");
+      if (connEl) connEl.textContent = "Đã kết nối Firebase (Thời gian thực)";
+      const syncEl = document.getElementById("lastSyncText");
+      if (syncEl) syncEl.textContent = `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN")}`;
+
+      updateKpisAndTitle();
+      renderOrders();
+      renderInspector();
+    }
+
+    function ingestStudioSnapshot(rawVal) {
+      const data = rawVal && typeof rawVal === "object" ? rawVal : {};
+      studioOrders = Object.entries(data.orders || {})
+        .filter(([, v]) => v && typeof v === "object")
+        .map(([k, v]) => ({ ...v, id: v.id || k }))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      studioProgress = Object.entries(data.progress || {})
+        .filter(([, v]) => v && typeof v === "object")
+        .map(([k, v]) => ({ ...v, id: v.id || k }))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      renderPublishedTab();
+    }
+
+    function updateKpisAndTitle() {
+      const total = ordersList.length;
+      const pending = ordersList.filter(o => o.status === "pending").length;
+      const processing = ordersList.filter(o => o.status === "processing").length;
+      const done = ordersList.filter(o => o.status === "done").length;
+      const revenue = ordersList
+        .filter(o => o.status !== "cancelled")
+        .reduce((sum, o) => sum + (Number(o.priceNum) || 0), 0);
+      const unread = ordersList.filter(o => o.isNew).length;
+
+      document.getElementById("kpiTotal").textContent = String(total);
+      document.getElementById("kpiPending").textContent = String(pending);
+      document.getElementById("kpiProcessing").textContent = String(processing);
+      document.getElementById("kpiDone").textContent = String(done);
+      document.getElementById("kpiRevenue").textContent = formatVnd(revenue);
+      document.getElementById("unreadSummaryText").textContent = `${unread} đơn mới chưa xem`;
+
+      document.title = unread > 0
+        ? `(${unread} mới) thestrixcaythue`
+        : "thestrixcaythue — Tiếp nhận & Quản lý Đơn Cày Thuê";
+    }
+
+    function getFilteredOrders() {
+      const payF = document.getElementById("payFilterSelect")?.value || "all";
+      const sortF = document.getElementById("sortOrderSelect")?.value || "newest";
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+
+      return ordersList
+        .filter(o => {
+          if (currentFilter !== "all" && o.status !== currentFilter) return false;
+          if (payF !== "all" && (o.paymentMethod || "bank") !== payF) return false;
+          if (!q) return true;
+          const hay = [
+            o.orderCode,
+            o.username,
+            o.service,
+            o.contact,
+            o.note,
+            o.cardSerial,
+            o.transferContent,
+            o.adminNote
+          ].join(" ").toLowerCase();
+          return hay.includes(q);
+        })
+        .slice()
+        .sort((a, b) => {
+          if (sortF === "oldest") return (a.createdAt || 0) - (b.createdAt || 0);
+          if (sortF === "price_desc") return (b.priceNum || 0) - (a.priceNum || 0);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+    }
+
+    window.renderOrders = function () {
+      const container = document.getElementById("orderListContainer");
+      const countEl = document.getElementById("filteredCount");
+      if (!container) return;
+
+      const list = getFilteredOrders();
+      if (countEl) countEl.textContent = String(list.length);
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="empty-box">
+            <div class="empty-title">${ordersList.length ? "Không có đơn khớp bộ lọc" : "Chưa có đơn hàng nào từ web chính"}</div>
+            <div>${ordersList.length ? "Thử xóa từ khóa tìm kiếm hoặc chọn tab Tất cả." : "Khi khách xác nhận thanh toán Bước 4 ở web chính, đơn hàng sẽ tự động xuất hiện ngay tại đây."}</div>
+            ${!ordersList.length ? `<button type="button" class="btn btn-sm btn-primary" onclick="openCreateOrderModal()">+ Tạo đơn thử ngay</button>` : ""}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(o => {
+        const st = STATUS_META[o.status] || STATUS_META.pending;
+        const payShort = o.paymentMethod === "card"
+          ? `Thẻ cào (${o.cardType || "N/A"})`
+          : "Chuyển khoản VCB";
+        const isSel = o.id === selectedOrderId;
+        return `
+          <button type="button" class="order-row ${isSel ? "selected" : ""}" onclick="selectOrder('${esc(o.id)}')">
+            <div class="order-row-top">
+              <div>
+                <span class="order-code">${esc(o.orderCode)}</span>
+                ${o.isNew ? `<span class="order-unread-tag">· Mới</span>` : ""}
+              </div>
+              <span class="order-price">${esc(o.price || formatVnd(o.priceNum))}</span>
+            </div>
+            <div class="order-service" title="${esc(o.service)}">${esc(o.service)}</div>
+            <div class="order-meta">
+              <span>TK: <strong>${esc(o.username)}</strong> · ${esc(payShort)} · ${esc(formatTime(o.createdAt))}</span>
+              <span class="status-text ${st.cls}">${esc(st.label)}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    };
+
+    window.selectOrder = async function (id) {
+      selectedOrderId = id;
+      const ord = ordersMap[id];
+      if (ord && ord.isNew) {
+        ord.isNew = false;
+        try {
+          await update(ref(rtdb, `${ORDERS_PATH}/${id}`), { isNew: false });
+        } catch {}
+      }
+      updateKpisAndTitle();
+      renderOrders();
+      renderInspector();
+    };
+
+    window.renderInspector = function () {
+      const box = document.getElementById("orderInspector");
+      const posEl = document.getElementById("inspectorPositionLabel");
+      if (!box) return;
+
+      const ord = selectedOrderId ? ordersMap[selectedOrderId] : null;
+      if (!ord) {
+        if (posEl) posEl.textContent = "Chưa chọn đơn";
+        box.innerHTML = `
+          <div class="empty-box">
+            <div class="empty-title">Chọn một đơn hàng ở danh sách bên trái</div>
+            <div>Thông tin tài khoản, dữ liệu thanh toán và nút đăng kết quả lên Web Chính sẽ hiển thị tại đây.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const st = STATUS_META[ord.status] || STATUS_META.pending;
+      const passShown = revealedPasswords.has(ord.id);
+      if (posEl) posEl.textContent = st.label;
+
+      const paymentRows = ord.paymentMethod === "card"
+        ? `
+          <div class="kv-row">
+            <span class="kv-key">Hình thức nạp</span>
+            <span class="kv-val">Thẻ cào · ${esc(ord.cardType || "Không rõ")} · ${esc(ord.cardAmount || "")}</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Số Seri</span>
+            <span class="kv-val mono">${esc(ord.cardSerial || "—")}</span>
+            <div class="kv-actions">
+              <button type="button" class="copy-mini" onclick="copyText('${esc(ord.cardSerial || "")}', 'Số Seri')">Copy</button>
+            </div>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Mã thẻ (PIN)</span>
+            <span class="kv-val mono">${esc(ord.cardPin || "—")}</span>
+            <div class="kv-actions">
+              <button type="button" class="copy-mini" onclick="copyText('${esc(ord.cardPin || "")}', 'Mã thẻ PIN')">Copy</button>
+            </div>
+          </div>
+        `
+        : `
+          <div class="kv-row">
+            <span class="kv-key">Hình thức nạp</span>
+            <span class="kv-val">Chuyển khoản Vietcombank (STK 1051672685 · NGO THI THANH)</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Nội dung CK</span>
+            <span class="kv-val mono">${esc(ord.transferContent || (ord.orderCode + " cay thue"))}</span>
+            <div class="kv-actions">
+              <button type="button" class="copy-mini" onclick="copyText('${esc(ord.transferContent || (ord.orderCode + " cay thue"))}', 'Nội dung chuyển khoản')">Copy</button>
+            </div>
+          </div>
+        `;
+
+      box.innerHTML = `
+        <div class="inspector-header">
+          <div>
+            <h3 class="inspector-code">${esc(ord.orderCode)}</h3>
+            <div class="inspector-sub">
+              <span class="status-text ${st.cls}">${esc(st.label)}</span>
+              <span aria-hidden="true">·</span>
+              <span>Đặt lúc ${esc(formatTime(ord.createdAt))}</span>
+              <span aria-hidden="true">·</span>
+              <span class="tabular">${esc(ord.price || formatVnd(ord.priceNum))}</span>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select class="select" onchange="updateOrderStatus('${esc(ord.id)}', this.value)" aria-label="Đổi trạng thái đơn">
+              <option value="pending" ${ord.status === "pending" ? "selected" : ""}>Chờ duyệt</option>
+              <option value="processing" ${ord.status === "processing" ? "selected" : ""}>Đang cày</option>
+              <option value="done" ${ord.status === "done" ? "selected" : ""}>Hoàn tất</option>
+              <option value="cancelled" ${ord.status === "cancelled" ? "selected" : ""}>Đã hủy</option>
+            </select>
+            <button type="button" class="btn btn-sm" onclick="copyFullOrder('${esc(ord.id)}')">Copy toàn bộ đơn</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Thông tin tài khoản &amp; liên hệ</div>
+          <div class="kv-list">
+            <div class="kv-row">
+              <span class="kv-key">Gói dịch vụ</span>
+              <span class="kv-val">${esc(ord.service)}</span>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Tài khoản Roblox</span>
+              <span class="kv-val mono">${esc(ord.username)}</span>
+              <div class="kv-actions">
+                <button type="button" class="copy-mini" onclick="copyText('${esc(ord.username)}', 'Tài khoản Roblox')">Copy</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Mật khẩu</span>
+              <span class="kv-val mono">${passShown ? esc(ord.password) : "••••••••••••"}</span>
+              <div class="kv-actions">
+                <button type="button" class="copy-mini" onclick="togglePassReveal('${esc(ord.id)}')">${passShown ? "Ẩn" : "Hiện"}</button>
+                <button type="button" class="copy-mini" onclick="copyOrderPassword('${esc(ord.id)}')">Copy</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Mã xác minh / 2FA</span>
+              <span class="kv-val mono">${esc(ord.twofa || "Không có")}</span>
+              <div class="kv-actions">
+                ${ord.twofa ? `<button type="button" class="copy-mini" onclick="copyText('${esc(ord.twofa)}', 'Mã xác minh')">Copy</button>` : ""}
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Liên hệ khách</span>
+              <span class="kv-val">${esc(ord.contact)}</span>
+              <div class="kv-actions">
+                <button type="button" class="copy-mini" onclick="copyText('${esc(ord.contact)}', 'Thông tin liên hệ')">Copy</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-key">Ghi chú của khách</span>
+              <span class="kv-val" style="font-weight:400;color:var(--ink-secondary);">${esc(ord.note || "Không có")}</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Thanh toán</div>
+          <div class="kv-list">
+            ${paymentRows}
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Thao tác &amp; Đồng bộ lên Web Chính</div>
+          <div class="action-grid">
+            <button type="button" class="btn btn-sm btn-primary" onclick="updateOrderStatus('${esc(ord.id)}', 'processing')">Nhận đơn · Đang cày</button>
+            <button type="button" class="btn btn-sm" onclick="openProgressPublishModal('${esc(ord.id)}')">Gửi ảnh đang cày</button>
+            <button type="button" class="btn btn-sm btn-green" onclick="openCompletePublishModal('${esc(ord.id)}')">Đăng Hoàn tất lên Web Chính</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="deleteOrder('${esc(ord.id)}')">Xóa đơn</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Ghi chú nội bộ admin</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <textarea id="inspectorAdminNote" class="textarea" rows="2" placeholder="Ví dụ: Đã kiểm tra tiền về VCB, nick đang giữ ở Sea 3...">${esc(ord.adminNote || "")}</textarea>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-sm" onclick="saveAdminNote('${esc(ord.id)}')">Lưu ghi chú nội bộ</button>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    window.togglePassReveal = function (id) {
+      if (revealedPasswords.has(id)) revealedPasswords.delete(id);
+      else revealedPasswords.add(id);
+      renderInspector();
+    };
+
+    window.copyText = async function (txt, label = "nội dung") {
+      try {
+        await navigator.clipboard.writeText(String(txt ?? ""));
+        toast(`Đã copy ${label}`);
+      } catch {
+        toast("Trình duyệt không cho phép copy tự động");
+      }
+    };
+
+    window.copyOrderPassword = function (id) {
+      const ord = ordersMap[id];
+      if (!ord) return;
+      window.copyText(ord.password || "", "Mật khẩu");
+    };
+
+    window.copyFullOrder = function (id) {
+      const ord = ordersMap[id];
+      if (!ord) return;
+      const payText = ord.paymentMethod === "card"
+        ? `Thẻ cào ${ord.cardType} · ${ord.cardAmount} | Seri: ${ord.cardSerial} | PIN: ${ord.cardPin}`
+        : `Vietcombank · Nội dung: ${ord.transferContent || (ord.orderCode + " cay thue")}`;
+      const block = [
+        `ĐƠN HÀNG ${ord.orderCode} - Shop Thestrix`,
+        `Dịch vụ: ${ord.service} (${ord.price})`,
+        `Tài khoản: ${ord.username}`,
+        `Mật khẩu: ${ord.password}`,
+        `Mã 2FA: ${ord.twofa || "Không có"}`,
+        `Liên hệ: ${ord.contact}`,
+        `Ghi chú: ${ord.note || "Không có"}`,
+        `Thanh toán: ${payText}`
+      ].join("\n");
+      window.copyText(block, `toàn bộ đơn ${ord.orderCode}`);
+    };
+
+    window.updateOrderStatus = async function (id, nextStatus) {
+      const status = normalizeStatus(nextStatus);
+      const label = (STATUS_META[status] || STATUS_META.pending).label;
+      try {
+        await update(ref(rtdb, `${ORDERS_PATH}/${id}`), {
+          status,
+          statusLabel: label,
+          isNew: false,
+          updatedAt: Date.now()
+        });
+        toast(`Đã cập nhật ${ordersMap[id]?.orderCode || "đơn"} -> ${label}`);
+      } catch (err) {
+        toast(`Lỗi cập nhật trạng thái: ${err?.message || "Thử lại"}`);
+      }
+    };
+
+    window.saveAdminNote = async function (id) {
+      const val = document.getElementById("inspectorAdminNote")?.value || "";
+      try {
+        await update(ref(rtdb, `${ORDERS_PATH}/${id}`), {
+          adminNote: val.trim(),
+          updatedAt: Date.now()
+        });
+        toast("Đã lưu ghi chú nội bộ");
+      } catch (err) {
+        toast(`Lỗi lưu ghi chú: ${err?.message || "Thử lại"}`);
+      }
+    };
+
+    window.deleteOrder = async function (id) {
+      const ord = ordersMap[id];
+      if (!ord) return;
+      if (!confirm(`Xóa vĩnh viễn đơn ${ord.orderCode} (${ord.username})?`)) return;
+      try {
+        await remove(ref(rtdb, `${ORDERS_PATH}/${id}`));
+        toast(`Đã xóa đơn ${ord.orderCode}`);
+      } catch (err) {
+        toast(`Không thể xóa đơn: ${err?.message || "Thử lại"}`);
+      }
+    };
+
+    window.markAllRead = async function () {
+      const unreadOrders = ordersList.filter(o => o.isNew);
+      if (!unreadOrders.length) return toast("Tất cả đơn đều đã xem");
+      try {
+        await Promise.all(
+          unreadOrders.map(o => update(ref(rtdb, `${ORDERS_PATH}/${o.id}`), { isNew: false }))
+        );
+        window.dismissAlertBanner();
+        toast(`Đã đánh dấu đã xem ${unreadOrders.length} đơn`);
+      } catch {
+        toast("Lỗi cập nhật trạng thái đã xem");
+      }
+    };
+
+    window.setStatusFilter = function (f) {
+      currentFilter = f;
+      document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === f));
+      renderOrders();
+    };
+
+    window.switchTab = function (tab) {
+      currentTab = tab === "published" ? "published" : "orders";
+      document.getElementById("tabOrders").style.display = currentTab === "orders" ? "flex" : "none";
+      document.getElementById("tabPublished").style.display = currentTab === "published" ? "flex" : "none";
+      document.querySelectorAll(".topnav-link").forEach(el => {
+        const nav = el.dataset.nav;
+        if (nav === "orders" || nav === "published") {
+          el.classList.toggle("active", nav === currentTab);
+        }
+      });
+    };
+
+    function renderPublishedTab() {
+      const ordEl = document.getElementById("pubOrdersList");
+      const prgEl = document.getElementById("pubProgressList");
+      document.getElementById("pubOrdersCount").textContent = String(studioOrders.length);
+      document.getElementById("pubProgressCount").textContent = String(studioProgress.length);
+
+      if (ordEl) {
+        ordEl.innerHTML = studioOrders.length
+          ? studioOrders.map(o => `
+              <div class="sync-item">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <span class="order-code">${esc(o.orderCode || o.code || o.id)}</span>
+                    <span style="margin-left:8px;font-weight:600;">${esc(o.service || "Dịch vụ")}</span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="removePublishedItem('orders', '${esc(o.id)}')">Xóa khỏi Web Chính</button>
+                </div>
+                <div style="font-size:12.5px;color:var(--ink-muted);">
+                  Khách: ${esc(o.customer || "—")} · ${esc(o.status || "Hoàn Tất")} · ${esc(o.price || "")} · ${esc(o.timeText || formatTime(o.updatedAt))}
+                </div>
+                ${Array.isArray(o.doneImages) && o.doneImages.length ? `
+                  <div class="thumb-strip">
+                    ${o.doneImages.map(src => `<div class="thumb-box"><img src="${esc(src)}" alt="Ảnh hoàn thành" referrerpolicy="no-referrer" /></div>`).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")
+          : `<div class="empty-box"><div class="empty-title">Chưa có đơn hoàn tất nào trên Web Chính</div><div>Bấm "Đăng Hoàn tất lên Web Chính" từ chi tiết đơn hàng để khách kiểm tra được ở mục Trạng thái đơn.</div></div>`;
+      }
+
+      if (prgEl) {
+        prgEl.innerHTML = studioProgress.length
+          ? studioProgress.map(p => `
+              <div class="sync-item">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    ${p.orderCode ? `<span class="order-code">${esc(p.orderCode)}</span> · ` : ""}
+                    <strong>${esc(p.service || "Đang cày")}</strong>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="removePublishedItem('progress', '${esc(p.id)}')">Xóa khỏi Web Chính</button>
+                </div>
+                ${p.note ? `<div style="font-size:13px;color:var(--ink-secondary);">${esc(p.note)}</div>` : ""}
+                ${Array.isArray(p.images) && p.images.length ? `
+                  <div class="thumb-strip">
+                    ${p.images.map(src => `<div class="thumb-box"><img src="${esc(src)}" alt="Ảnh đang cày" referrerpolicy="no-referrer" /></div>`).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")
+          : `<div class="empty-box"><div class="empty-title">Chưa có ảnh đang cày nào trên Web Chính</div><div>Bấm "Gửi ảnh đang cày" ở đơn hàng bất kỳ để cập nhật tiến độ cho khách xem.</div></div>`;
+      }
+    }
+
+    window.removePublishedItem = async function (bucket, id) {
+      if (!confirm("Xóa mục này khỏi Web Chính?")) return;
+      try {
+        await remove(ref(rtdb, `${STUDIO_PATH}/${bucket}/${id}`));
+        toast("Đã xóa khỏi Web Chính");
+      } catch (err) {
+        toast(`Không thể xóa: ${err?.message || "Thử lại"}`);
+      }
+    };
+
+    /* Image Compression Helper */
+    function compressImageToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const maxSide = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+              else { w = Math.round((w * maxSide) / h); h = maxSide; }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderDraftThumbs(mode) {
+      const targetId = mode === "complete" ? "pubOrdThumbs" : "pubPrgThumbs";
+      const arr = mode === "complete" ? completeImagesDraft : progressImagesDraft;
+      const el = document.getElementById(targetId);
+      if (!el) return;
+      el.innerHTML = arr.map((src, idx) => `
+        <div class="thumb-box">
+          <img src="${esc(src)}" alt="Preview ${idx + 1}" referrerpolicy="no-referrer" />
+          <button type="button" class="thumb-remove" onclick="removeDraftImage('${mode}', ${idx})" aria-label="Xóa ảnh">×</button>
+        </div>
+      `).join("");
+    }
+
+    window.removeDraftImage = function (mode, idx) {
+      if (mode === "complete") completeImagesDraft.splice(idx, 1);
+      else progressImagesDraft.splice(idx, 1);
+      renderDraftThumbs(mode);
+    };
+
+    window.handleImageFilesUpload = async function (e, mode) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      toast("Đang xử lý nén ảnh...");
+      for (const f of files.slice(0, 6)) {
+        try {
+          const dataUrl = await compressImageToDataUrl(f);
+          if (mode === "complete") completeImagesDraft.push(dataUrl);
+          else progressImagesDraft.push(dataUrl);
+        } catch {}
+      }
+      e.target.value = "";
+      renderDraftThumbs(mode);
+      toast(`Đã thêm ${files.length} ảnh`);
+    };
+
+    window.addImageUrl = function (mode) {
+      const inputId = mode === "complete" ? "pubOrdUrlInput" : "pubPrgUrlInput";
+      const inp = document.getElementById(inputId);
+      const val = (inp?.value || "").trim();
+      if (!val) return;
+      if (mode === "complete") completeImagesDraft.push(val);
+      else progressImagesDraft.push(val);
+      if (inp) inp.value = "";
+      renderDraftThumbs(mode);
+    };
+
+    window.openModal = function (id) {
+      document.getElementById(id)?.classList.add("open");
+    };
+    window.closeModal = function (id) {
+      document.getElementById(id)?.classList.remove("open");
+    };
+
+    window.openCompletePublishModal = function (orderId) {
+      const ord = orderId ? ordersMap[orderId] : null;
+      completeImagesDraft = [];
+      document.getElementById("pubOrdSourceOrderId").value = ord ? ord.id : "";
+      document.getElementById("pubOrdCode").value = ord ? ord.orderCode : ("TS-" + Math.floor(100000 + Math.random() * 900000));
+      document.getElementById("pubOrdStatus").value = "Hoàn Tất";
+      document.getElementById("pubOrdService").value = ord ? ord.service : "";
+      document.getElementById("pubOrdPrice").value = ord ? (ord.price || formatVnd(ord.priceNum)) : "";
+      document.getElementById("pubOrdCustomer").value = ord ? maskCustomerName(ord.username) : "";
+      document.getElementById("pubOrdTime").value = new Date().toLocaleString("vi-VN");
+      renderDraftThumbs("complete");
+      window.openModal("modalCompletePublish");
+    };
+
+    window.submitPublishOrderStatus = async function (e) {
+      e.preventDefault();
+      const sourceId = document.getElementById("pubOrdSourceOrderId").value;
+      const code = document.getElementById("pubOrdCode").value.trim().toUpperCase();
+      const status = document.getElementById("pubOrdStatus").value;
+      const service = document.getElementById("pubOrdService").value.trim();
+      const price = document.getElementById("pubOrdPrice").value.trim();
+      const customer = document.getElementById("pubOrdCustomer").value.trim();
+      const discordName = document.getElementById("pubOrdSupport").value.trim() || "thetrix_support";
+      const timeText = document.getElementById("pubOrdTime").value.trim() || new Date().toLocaleString("vi-VN");
+
+      const btn = document.getElementById("pubOrdSubmitBtn");
+      if (btn) btn.disabled = true;
+
+      try {
+        const pubId = `ord_${code.replace(/[^A-Z0-9_-]/g, "")}_${Date.now()}`;
+        const now = Date.now();
+        await set(ref(rtdb, `${STUDIO_PATH}/orders/${pubId}`), {
+          id: pubId,
+          orderCode: code,
+          service,
+          price,
+          customer,
+          status,
+          timeText,
+          brand: "Shop Thestrix",
+          discordName,
+          doneImages: completeImagesDraft.slice(),
+          updatedAt: now,
+          createdAt: now
+        });
+
+        if (sourceId && ordersMap[sourceId]) {
+          const nextOrderState = /hoàn tất/i.test(status) ? "done" : "processing";
+          await update(ref(rtdb, `${ORDERS_PATH}/${sourceId}`), {
+            status: nextOrderState,
+            statusLabel: status,
+            isNew: false,
+            updatedAt: now
+          });
+        }
+
+        window.closeModal("modalCompletePublish");
+        toast(`Đã đăng ${code} lên mục Trạng thái đơn ở Web Chính`);
+      } catch (err) {
+        toast(`Lỗi đăng trạng thái: ${err?.message || "Thử lại"}`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.openProgressPublishModal = function (orderId) {
+      const ord = orderId ? ordersMap[orderId] : null;
+      progressImagesDraft = [];
+      document.getElementById("pubPrgSourceOrderId").value = ord ? ord.id : "";
+      document.getElementById("pubPrgCode").value = ord ? ord.orderCode : "";
+      document.getElementById("pubPrgCustomer").value = ord ? maskCustomerName(ord.username) : "";
+      document.getElementById("pubPrgService").value = ord ? ord.service : "";
+      document.getElementById("pubPrgNote").value = "";
+      renderDraftThumbs("progress");
+      window.openModal("modalProgressPublish");
+    };
+
+    window.submitPublishProgress = async function (e) {
+      e.preventDefault();
+      if (!progressImagesDraft.length) {
+        return toast("Vui lòng chọn ít nhất 1 ảnh đang cày trước khi gửi");
+      }
+      const sourceId = document.getElementById("pubPrgSourceOrderId").value;
+      const code = document.getElementById("pubPrgCode").value.trim().toUpperCase();
+      const customer = document.getElementById("pubPrgCustomer").value.trim();
+      const service = document.getElementById("pubPrgService").value.trim();
+      const note = document.getElementById("pubPrgNote").value.trim();
+
+      const btn = document.getElementById("pubPrgSubmitBtn");
+      if (btn) btn.disabled = true;
+
+      try {
+        const now = Date.now();
+        const prgId = `prg_${now}_${Math.random().toString(36).slice(2, 6)}`;
+        await set(ref(rtdb, `${STUDIO_PATH}/progress/${prgId}`), {
+          id: prgId,
+          orderCode: code,
+          service,
+          customer,
+          status: "Đang Cày",
+          note,
+          images: progressImagesDraft.slice(),
+          createdAt: now,
+          updatedAt: now
+        });
+
+        if (sourceId && ordersMap[sourceId] && ordersMap[sourceId].status === "pending") {
+          await update(ref(rtdb, `${ORDERS_PATH}/${sourceId}`), {
+            status: "processing",
+            statusLabel: "Đang cày",
+            isNew: false,
+            updatedAt: now
+          });
+        }
+
+        window.closeModal("modalProgressPublish");
+        toast("Đã đăng ảnh đang cày lên Web Chính");
+      } catch (err) {
+        toast(`Lỗi đăng ảnh: ${err?.message || "Thử lại"}`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    /* Create Manual / Test Order */
+    window.openCreateOrderModal = function () {
+      window.openModal("modalCreateOrder");
+    };
+
+    window.fillSampleOrder = function () {
+      const rand = Math.floor(100 + Math.random() * 899);
+      document.getElementById("newOrdService").value = "Blox Fruits · Up Tộc V4 Full Gear";
+      document.getElementById("newOrdPrice").value = "80.000đ";
+      document.getElementById("newOrdUser").value = `StrixPlayer_${rand}`;
+      document.getElementById("newOrdPass").value = `DemoPass@${rand}`;
+      document.getElementById("newOrdTwoFa").value = "BACKUP-9482";
+      document.getElementById("newOrdContact").value = `Discord: testuser_${rand}`;
+      document.getElementById("newOrdMethod").value = "bank";
+      document.getElementById("newOrdNote").value = "Đơn thử hệ thống thông báo";
+    };
+
+    window.submitManualOrder = async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById("newOrdSubmitBtn");
+      if (btn) btn.disabled = true;
+
+      const now = Date.now();
+      const orderCode = "TS-" + Math.floor(100000 + Math.random() * 900000);
+      const orderId = `${orderCode}_${now}`;
+      const method = document.getElementById("newOrdMethod").value;
+      const priceStr = document.getElementById("newOrdPrice").value.trim();
+
+      const payload = {
+        id: orderId,
+        orderCode,
+        service: document.getElementById("newOrdService").value.trim(),
+        price: priceStr,
+        priceNum: parsePriceNum(priceStr),
+        username: document.getElementById("newOrdUser").value.trim(),
+        password: document.getElementById("newOrdPass").value.trim(),
+        twofa: document.getElementById("newOrdTwoFa").value.trim(),
+        contact: document.getElementById("newOrdContact").value.trim(),
+        note: document.getElementById("newOrdNote").value.trim(),
+        paymentMethod: method,
+        transferContent: method === "bank" ? `${orderCode} cay thue` : "",
+        cardType: method === "card" ? "Viettel - Phí 0%" : "",
+        cardAmount: method === "card" ? priceStr : "",
+        cardSerial: method === "card" ? "10009482736451" : "",
+        cardPin: method === "card" ? "8492019485736" : "",
+        paymentLabel: method === "bank"
+          ? `Chuyển khoản Vietcombank (${orderCode} cay thue)`
+          : `Nạp Thẻ Cào (Viettel · ${priceStr})`,
+        status: "pending",
+        statusLabel: "Chờ duyệt",
+        adminNote: "",
+        isNew: true,
+        sourceHost: window.location.hostname || "thestrixcaythue",
+        createdAt: now,
+        updatedAt: now
+      };
+
+      try {
+        await set(ref(rtdb, `${ORDERS_PATH}/${orderId}`), payload);
+        window.closeModal("modalCreateOrder");
+        e.target.reset();
+        toast(`Đã thêm đơn ${orderCode} lên Firebase`);
+      } catch (err) {
+        toast(`Không thể thêm đơn: ${err?.message || "Thử lại"}`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    /* Export CSV / JSON */
+    window.exportOrdersCsv = function () {
+      if (!ordersList.length) return toast("Chưa có đơn hàng nào để xuất");
+      const headers = ["MaDon", "TrangThai", "DichVu", "Gia", "TaiKhoan", "MatKhau", "Ma2FA", "LienHe", "ThanhToan", "NoiDungCK_Hoac_The", "GhiChu", "ThoiGian"];
+      const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = ordersList.map(o => {
+        const payExtra = o.paymentMethod === "card"
+          ? `${o.cardType || ""} | ${o.cardAmount || ""} | Seri:${o.cardSerial || ""} | PIN:${o.cardPin || ""}`
+          : (o.transferContent || `${o.orderCode} cay thue`);
+        return [
+          o.orderCode,
+          (STATUS_META[o.status] || STATUS_META.pending).label,
+          o.service,
+          o.price,
+          o.username,
+          o.password,
+          o.twofa,
+          o.contact,
+          o.paymentMethod === "card" ? "Thẻ cào" : "Chuyển khoản VCB",
+          payExtra,
+          o.note,
+          formatTime(o.createdAt)
+        ].map(csvCell).join(",");
+      });
+      const blob = new Blob(["\uFEFF" + [headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `thestrixcaythue-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Đã xuất file CSV đơn hàng");
+    };
+
+    window.exportOrdersJson = function () {
+      if (!ordersList.length) return toast("Chưa có đơn hàng nào để xuất");
+      const blob = new Blob([JSON.stringify(ordersList, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `thestrixcaythue-orders-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Đã xuất file JSON đơn hàng");
+    };
+
+    /* Local Screen Lock PIN */
+    window.openPinModal = function () {
+      document.getElementById("pinNewInput").value = "";
+      window.openModal("modalPin");
+    };
+
+    window.savePinSettings = async function (e) {
+      e.preventDefault();
+      const raw = document.getElementById("pinNewInput").value.trim();
+      if (!raw) {
+        localStorage.removeItem(PIN_HASH_KEY);
+        sessionStorage.removeItem("THESTRIX_CAYTHUE_UNLOCKED");
+        window.closeModal("modalPin");
+        return toast("Đã tắt khóa PIN màn hình");
+      }
+      if (!/^\d{4,8}$/.test(raw)) {
+        return toast("Mã PIN cần gồm 4 đến 8 chữ số");
+      }
+      const h = await sha256(raw);
+      localStorage.setItem(PIN_HASH_KEY, h);
+      sessionStorage.setItem("THESTRIX_CAYTHUE_UNLOCKED", h);
+      window.closeModal("modalPin");
+      toast("Đã lưu mã PIN bảo vệ màn hình");
+    };
+
+    window.lockScreenNow = function () {
+      if (!localStorage.getItem(PIN_HASH_KEY)) {
+        return toast("Hãy nhập và lưu mã PIN trước khi khóa");
+      }
+      sessionStorage.removeItem("THESTRIX_CAYTHUE_UNLOCKED");
+      window.closeModal("modalPin");
+      document.getElementById("pinGate").classList.add("open");
+      document.getElementById("pinUnlockInput").value = "";
+    };
+
+    window.unlockPinGate = async function (e) {
+      e.preventDefault();
+      const saved = localStorage.getItem(PIN_HASH_KEY);
+      const entered = document.getElementById("pinUnlockInput").value.trim();
+      const errEl = document.getElementById("pinUnlockErr");
+      const h = await sha256(entered);
+      if (h === saved) {
+        sessionStorage.setItem("THESTRIX_CAYTHUE_UNLOCKED", h);
+        document.getElementById("pinGate").classList.remove("open");
+        if (errEl) errEl.style.display = "none";
+      } else {
+        if (errEl) errEl.style.display = "block";
+      }
+    };
+
+    window.manualRefresh = async function () {
+      try {
+        const res = await fetch(`${RTDB_URL}/${ORDERS_PATH}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          ingestOrdersSnapshot(data || {});
+          toast("Đã làm mới dữ liệu từ Firebase");
+        }
+      } catch {
+        toast("Không thể kết nối Firebase lúc này");
+      }
+    };
+
+    /* Check initial PIN gate */
+    const savedPin = localStorage.getItem(PIN_HASH_KEY);
+    if (savedPin && sessionStorage.getItem("THESTRIX_CAYTHUE_UNLOCKED") !== savedPin) {
+      document.getElementById("pinGate").classList.add("open");
+    }
+
+    updateSoundDesktopButtons();
+
+    /* Connect Realtime Firebase Listeners + REST Bootstrap */
+    onValue(ref(rtdb, ORDERS_PATH), (snap) => {
+      ingestOrdersSnapshot(snap.val() || {});
+    }, () => {
+      const connEl = document.getElementById("connStatusText");
+      if (connEl) connEl.textContent = "Đang dùng chế độ đồng bộ dự phòng";
+    });
+
+    onValue(ref(rtdb, STUDIO_PATH), (snap) => {
+      ingestStudioSnapshot(snap.val() || {});
+    });
+
+    /* Periodic REST fallback in case browser network blocks WebSocket */
+    setInterval(async () => {
+      try {
+        const res = await fetch(`${RTDB_URL}/${ORDERS_PATH}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          ingestOrdersSnapshot(data || {});
+        }
+      } catch {}
+    }, 15000);
+  </script>
+</body>
+</html>
