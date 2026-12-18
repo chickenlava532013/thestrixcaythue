@@ -1461,6 +1461,7 @@
         const priceNum = Number(val.priceNum) || parsePriceNum(val.price);
         const norm = {
           ...val,
+          _fbKey: key,
           id,
           orderCode: String(val.orderCode || key).toUpperCase(),
           status,
@@ -1507,11 +1508,11 @@
       const data = rawVal && typeof rawVal === "object" ? rawVal : {};
       studioOrders = Object.entries(data.orders || {})
         .filter(([, v]) => v && typeof v === "object")
-        .map(([k, v]) => ({ ...v, id: v.id || k }))
+        .map(([k, v]) => ({ ...v, _fbKey: k, id: v.id || k }))
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       studioProgress = Object.entries(data.progress || {})
         .filter(([, v]) => v && typeof v === "object")
-        .map(([k, v]) => ({ ...v, id: v.id || k }))
+        .map(([k, v]) => ({ ...v, _fbKey: k, id: v.id || k }))
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       renderPublishedTab();
     }
@@ -1949,10 +1950,34 @@
     window.deleteOrder = async function (id) {
       const ord = ordersMap[id];
       if (!ord) return;
-      if (!confirm(`Xóa vĩnh viễn đơn ${ord.orderCode} (${ord.username})?`)) return;
+      if (!confirm(`Xóa vĩnh viễn đơn ${ord.orderCode} (${ord.username}) khỏi cả thestrixcaythue và Web Chính?`)) return;
+      const ordKey = ord._fbKey || id;
+      const targetCode = String(ord.orderCode || "").trim().toUpperCase();
       try {
-        await remove(ref(rtdb, `${ORDERS_PATH}/${id}`));
-        toast(`Đã xóa đơn ${ord.orderCode}`);
+        const tasks = [
+          remove(ref(rtdb, `${ORDERS_PATH}/${ordKey}`)),
+          remove(ref(rtdb, `${STUDIO_PATH}/orders/${id}`)),
+          remove(ref(rtdb, `${STUDIO_PATH}/orders/${ordKey}`))
+        ];
+        studioOrders.forEach(item => {
+          const itemCode = String(item?.orderCode || item?.code || "").trim().toUpperCase();
+          if (item && (item.id === id || item._fbKey === id || item._fbKey === ordKey || (targetCode && itemCode === targetCode))) {
+            const k = item._fbKey || item.id;
+            if (k) tasks.push(remove(ref(rtdb, `${STUDIO_PATH}/orders/${k}`)));
+          }
+        });
+        studioProgress.forEach(item => {
+          const itemCode = String(item?.orderCode || item?.code || "").trim().toUpperCase();
+          if (item && targetCode && itemCode === targetCode) {
+            const k = item._fbKey || item.id;
+            if (k) tasks.push(remove(ref(rtdb, `${STUDIO_PATH}/progress/${k}`)));
+          }
+        });
+        await Promise.all(tasks);
+        if (selectedOrderId === id) {
+          selectedOrderId = null;
+        }
+        toast(`Đã xóa đơn ${ord.orderCode} ở cả thestrixcaythue & Web Chính`);
       } catch (err) {
         toast(`Không thể xóa đơn: ${err?.message || "Thử lại"}`);
       }
